@@ -1327,7 +1327,10 @@ function renderJenjangCompareChart(key, selectedSubjects) {
                 const block = buildKetuntasanHTML(d, selectedIndices, false, name);
                 if (block) chunkHTML += `<div class="ketuntasan-perkelas-block">${block}</div>`;
             }
-            if (chunkHTML) details.insertAdjacentHTML('beforeend', chunkHTML);
+            if (chunkHTML) {
+                details.insertAdjacentHTML('beforeend', chunkHTML);
+                runCountUps(details);
+            }
             if (classIndex < sheetList.length) setTimeout(renderDetailChunk, 0);
         };
         renderDetailChunk();
