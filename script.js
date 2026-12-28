@@ -506,7 +506,7 @@ function renderLeger(sheetName = legerSheetSelect.value) {
             ...scores.map(score => typeof score === 'number' && Number.isFinite(score) ? score.toFixed(0) : ''),
             total.toFixed(1),
             average.toFixed(1),
-            average >= KKM ? 'Tuntas' : 'Tidak Tuntas'
+            average >= getEffectiveKKM() ? 'Tuntas' : 'Tidak Tuntas'
         ];
         return { values, name: studentName, average };
     }).sort((a, b) => b.average - a.average);
@@ -515,7 +515,7 @@ function renderLeger(sheetName = legerSheetSelect.value) {
         <div class="leger-table-wrap">
             <table class="leger-table">
                 <thead><tr>${headers.map(header => `<th>${arabicTextHTML(header)}</th>`).join('')}</tr></thead>
-                <tbody>${rows.map(row => `<tr class="${row.average >= KKM ? 'leger-passed' : 'leger-failed'}">${row.values.map(value => `<td>${arabicTextHTML(value)}</td>`).join('')}</tr>`).join('')}</tbody>
+                <tbody>${rows.map(row => `<tr class="${row.average >= getEffectiveKKM() ? 'leger-passed' : 'leger-failed'}">${row.values.map(value => `<td>${arabicTextHTML(value)}</td>`).join('')}</tr>`).join('')}</tbody>
             </table>
         </div>`;
     const wali = waliKelas[sheetName] || data.asuhan || '';
@@ -571,7 +571,7 @@ async function exportAllLegerToExcel() {
                         data.studentNames?.[index] || 'Nama tidak terbaca',
                         meta.asr || '', meta.kelas || formatClassLabel(sheetName),
                         ...scores.map(score => typeof score === 'number' && Number.isFinite(score) ? score : ''),
-                        total, average, index + 1, average >= KKM ? 'Tuntas' : 'Tidak Tuntas']
+                        total, average, index + 1, average >= getEffectiveKKM() ? 'Tuntas' : 'Tidak Tuntas']
                 };
             }).sort((a, b) => b.average - a.average);
 
@@ -600,7 +600,7 @@ async function exportAllLegerToExcel() {
                 worksheet[totalCell] = { t: 'n', f: `ROUND(SUM(${firstSubject}:${lastSubject}),0)`, v: Math.round(row.values[5 + data.subjects.length]) };
                 worksheet[averageCell] = { t: 'n', f: `IFERROR(${totalCell}/${data.subjects.length},0)`, v: row.values[6 + data.subjects.length] };
                 worksheet[rankingCell] = { t: 'n', f: `RANK(${averageCell},$${XLSX.utils.encode_col(averageCol)}$${firstDataRow}:$${XLSX.utils.encode_col(averageCol)}$${firstDataRow + rows.length - 1},0)`, v: row.values[7 + data.subjects.length] };
-                worksheet[statusCell] = { t: 's', f: `IF(${averageCell}>=${KKM},"Tuntas","Tidak Tuntas")`, v: row.values[8 + data.subjects.length] };
+                worksheet[statusCell] = { t: 's', f: `IF(${averageCell}>=${getEffectiveKKM()},"Tuntas","Tidak Tuntas")`, v: row.values[8 + data.subjects.length] };
             });
             const lastCol = headers.length - 1;
             const lastRow = firstDataRow + rows.length - 1;
@@ -654,7 +654,7 @@ async function exportAllLegerToExcel() {
                 worksheet[XLSX.utils.encode_cell({ r: rowIndex, c: totalCol })].z = '0';
                 worksheet[XLSX.utils.encode_cell({ r: rowIndex, c: averageCol })].z = '0.0';
                 worksheet[XLSX.utils.encode_cell({ r: rowIndex, c: rankingCol })].z = '0';
-                if (rows[rowIndex - (firstDataRow - 1)].average < KKM) {
+                if (rows[rowIndex - (firstDataRow - 1)].average < getEffectiveKKM()) {
                     const failedStyle = {
                         fill: { fgColor: { rgb: 'F4CCCC' } },
                         font: { color: { rgb: 'C00000' }, bold: true },
@@ -743,8 +743,30 @@ function formatClassLabel(sheetName) {
 }
 
 function getScoreScale() {
-    if (!Number.isFinite(KKM)) return 100;
-    return KKM > 10 ? 100 : 10;
+    let maxScore = 0;
+    const collect = data => {
+        if (!data?.scores?.length) return;
+        data.scores.forEach(student => {
+            if (!Array.isArray(student)) return;
+            student.forEach(value => {
+                if (typeof value === 'number' && Number.isFinite(value)) {
+                    maxScore = Math.max(maxScore, value);
+                }
+            });
+        });
+    };
+    Object.values(allSheetsData || {}).forEach(collect);
+    Object.values(groupedData || {}).forEach(collect);
+    return maxScore > 10 ? 100 : (maxScore > 0 ? 10 : 100);
+}
+
+function getEffectiveKKM() {
+    const scale = getScoreScale();
+    const raw = Number.isFinite(KKM) ? KKM : DEFAULT_KKM;
+    if (scale === 10) {
+        return raw > 10 ? raw / 10 : raw;
+    }
+    return raw <= 10 ? raw * 10 : raw;
 }
 
 function normalizeScoreToPercent(avg) {
@@ -755,7 +777,8 @@ function normalizeScoreToPercent(avg) {
 }
 
 function getTuntasCount(studentAverages) {
-    return studentAverages.filter(avg => avg >= KKM).length;
+    const effectiveKKM = getEffectiveKKM();
+    return studentAverages.filter(avg => avg >= effectiveKKM).length;
 }
 
 function sortJenjangKeys(keys) {
@@ -772,7 +795,7 @@ function getProgressBarClass(avg) {
     const scale = getScoreScale();
     const goodThreshold = scale > 10 ? 75 : scale * 0.75;
     if (avg >= goodThreshold) return 'good';
-    if (avg >= KKM) return 'ok';
+    if (avg >= getEffectiveKKM()) return 'ok';
     return 'bad';
 }
 
@@ -826,7 +849,7 @@ function getStatusBadge(avg) {
     const scale = getScoreScale();
     const goodThreshold = scale > 10 ? 75 : scale * 0.75;
     if (avg >= goodThreshold) return '<span class="badge badge-success"><i class="fa-solid fa-circle-check"></i> Baik</span>';
-    if (avg >= KKM) return '<span class="badge badge-warning"><i class="fa-solid fa-exclamation-triangle"></i> Cukup</span>';
+    if (avg >= getEffectiveKKM()) return '<span class="badge badge-warning"><i class="fa-solid fa-exclamation-triangle"></i> Cukup</span>';
     return '<span class="badge badge-danger"><i class="fa-solid fa-circle-exclamation"></i> Perlu Bimbingan</span>';
 }
 
@@ -834,11 +857,11 @@ function getStatusText(avg) {
     const scale = getScoreScale();
     const goodThreshold = scale > 10 ? 75 : scale * 0.75;
     if (avg >= goodThreshold) return "Baik";
-    if (avg >= KKM) return "Cukup";
+    if (avg >= getEffectiveKKM()) return "Cukup";
     return "Perlu Bimbingan";
 }
 
-function isBelowKKM(avg) { return avg < KKM && avg > 0; }
+function isBelowKKM(avg) { return avg < getEffectiveKKM() && avg > 0; }
 
 function buildMiniStatsHTML(subjects, averages, wali = '', showWaliBadge = true) {
     if (!subjects.length || !averages.length) return '';
@@ -1116,12 +1139,12 @@ function renderJenjangStudentSearch() {
                 <span class="jenjang-student-result-meta">
                     <span>${escapeHTML(formatClassLabel(student.sheetName))}</span>
                     <span>Rerata ${student.average.toFixed(1)}</span>
-                    <span class="${student.average >= KKM ? 'passed' : 'not-passed'}">${student.average >= KKM ? 'Tuntas' : 'Belum Tuntas'}</span>
+                    <span class="${student.average >= getEffectiveKKM() ? 'passed' : 'not-passed'}">${student.average >= getEffectiveKKM() ? 'Tuntas' : 'Belum Tuntas'}</span>
                 </span>
             </div>
             <div class="jenjang-student-result-grades">
                 ${student.grades.map(grade => `
-                    <span class="jenjang-student-grade ${grade.score >= KKM ? 'passed' : 'not-passed'}">
+                    <span class="jenjang-student-grade ${grade.score >= getEffectiveKKM() ? 'passed' : 'not-passed'}">
                         ${arabicTextHTML(grade.subject)}<strong>${grade.score.toFixed(1)}</strong>
                     </span>`).join('')}
             </div>
@@ -1371,20 +1394,21 @@ function buildKetuntasanHTML(data, selectedIndices, showChart, titleSuffix, show
                 <strong>${student.average.toFixed(1)}</strong>
             </li>`).join('')}</ol>`
         : '<p class="rekap-student-empty">Data nama siswa tidak tersedia.</p>';
-    const tuntasStudents = rankedStudents.filter(student => student.average >= KKM);
-    const tidakTuntasStudents = rankedStudents.filter(student => student.average < KKM);
+    const effectiveKKM = getEffectiveKKM();
+    const tuntasStudents = rankedStudents.filter(student => student.average >= effectiveKKM);
+    const tidakTuntasStudents = rankedStudents.filter(student => student.average < effectiveKKM);
     const failedSubjects = showFailedStudents ? subjectIndices.map((subjectIndex, scoreIndex) => ({
         name: (data.subjects || [])[subjectIndex],
         passed: scores.map((student, index) => ({
             studentIndex: index,
             name: (data.studentNames || [])[index],
             score: student[scoreIndex]
-        })).filter(student => typeof student.score === 'number' && student.score >= KKM),
+        })).filter(student => typeof student.score === 'number' && student.score >= effectiveKKM),
         students: scores.map((student, index) => ({
             studentIndex: index,
             name: (data.studentNames || [])[index],
             score: student[scoreIndex]
-        })).filter(student => typeof student.score === 'number' && student.score < KKM)
+        })).filter(student => typeof student.score === 'number' && student.score < effectiveKKM)
     })) : [];
     const failedStudentCount = totalStudents;
     const failedStudentsHTML = failedSubjects.length ? `
@@ -1470,7 +1494,7 @@ function buildKetuntasanHTML(data, selectedIndices, showChart, titleSuffix, show
                     <div class="rekap-student-list" hidden>${renderStudentList(tidakTuntasStudents)}</div>
                 </section>
             </div>
-            <div class="ketuntasan-average"><span>Rerata: ${overall}</span><span>KKM: ${KKM}</span></div>`;
+            <div class="ketuntasan-average"><span>Rerata: ${overall}</span><span>KKM: ${effectiveKKM}</span></div>`;
 
     if (splitPanels) return {
         summary: `<div class="ketuntasan-summary">${summaryHTML}</div>`,
@@ -2149,10 +2173,7 @@ function loadAllFromLocalStorage() {
     }
 
     if (uiState.kkm !== undefined && Number.isFinite(Number(uiState.kkm))) {
-        const oldScale = uiState.kkmScale === 100 ? 100 : 10;
-        if (uiState.kkm >= 0 && uiState.kkm <= oldScale) {
-            KKM = Number(uiState.kkm) * (100 / oldScale);
-        }
+        KKM = Number(uiState.kkm);
         kkmInput.value = KKM;
     }
 
