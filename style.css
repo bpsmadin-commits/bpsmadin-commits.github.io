@@ -2180,7 +2180,7 @@ td .mapel-name {
 }
 
 .jenjang-compare-chart-wrap {
-    animation: grafikChartIn 320ms ease-out both;
+    animation: grafikChartIn 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .ketuntasan-perkelas-block {
@@ -2192,7 +2192,7 @@ td .mapel-name {
 }
 
 @keyframes grafikChartIn {
-    from { opacity: 0; transform: translateY(8px); }
+    from { opacity: 0; transform: translateY(10px); }
     to { opacity: 1; transform: translateY(0); }
 }
 
@@ -2375,6 +2375,12 @@ td .mapel-name {
     justify-content: flex-end;
     flex: 0 0 80px;
     height: 100%;
+    animation: grafikBarIn 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes grafikBarIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
 }
 
 .jc-bar-value {
