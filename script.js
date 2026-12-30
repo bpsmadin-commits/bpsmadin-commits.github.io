@@ -839,7 +839,7 @@ function runCountUps(scope) {
     requestAnimationFrame(() => {
         bars.forEach(bar => { bar.style.transition = ''; });
         jcBars.forEach(bar => {
-            bar.style.transition = 'height 700ms cubic-bezier(0.16, 1, 0.3, 1)';
+            bar.style.transition = 'height 760ms cubic-bezier(0.22, 1, 0.36, 1)';
             bar.style.height = bar.dataset.targetHeight || '0%';
         });
     });
@@ -1277,7 +1277,13 @@ function renderJenjangCompareChart(key, selectedSubjects) {
         const tuntas = getTuntasCount(studentAverages);
         const pct = total > 0 ? (tuntas / total) * 100 : 0;
         return { name, pct, tuntas, total };
-    });
+    }).filter(bar => bar.pct > 0);
+
+    if (!bars.length) {
+        grafikPerjenjangContainer.innerHTML =
+            '<p style="color:var(--muted); text-align:center; padding:40px; font-size:1rem;">Tidak ada kelas dengan ketuntasan di atas 0% untuk pilihan ini.</p>';
+        return;
+    }
 
     let barsHTML = '';
     bars.forEach(b => {
